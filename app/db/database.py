@@ -6,3 +6,7 @@ from core.config import settings
 engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+engine_sync = create_engine(settings.database_url_sync)
+SessionLocal_sync = sessionmaker(autocommit=False, autoflush=False, bind=engine_sync)
+Base_sync = declarative_base()

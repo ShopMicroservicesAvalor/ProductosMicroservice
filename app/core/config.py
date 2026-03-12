@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # RabbitMQ — ADD THESE
     rabbitmq_user: str
     rabbitmq_pass: str
+    rabbitmq_host: str
+    rabbitmq_port: int
 
     @property
     def database_url(self) -> str:

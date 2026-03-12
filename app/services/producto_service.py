@@ -3,7 +3,7 @@ from models.producto import ProductoModel
 from typing import List, Optional
 
 
-async def get_all_productos(
+def get_all_productos(
     db: Session, skip: int = 0, limit: int = 100, activo: Optional[bool] = None
 ) -> List[ProductoModel]:
 
@@ -15,4 +15,4 @@ async def get_all_productos(
 
         return query.offset(skip).limit(limit).all()
     except Exception as e:
-        raise f"Error al listar productos detalles: {str(e)}"
+        raise Exception(f"Error al listar productos detalles: {str(e)}")
