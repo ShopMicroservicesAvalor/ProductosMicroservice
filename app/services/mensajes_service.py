@@ -1,9 +1,19 @@
 import json
 import pika
 from dependencies import get_sync_db
-from services.producto_service import get_all_productos
-from datetime import datetime
-from models.producto import ProductoModel
+from services.product_messages.listar_productos_service import (
+    procesar_mensaje_listar_productos,
+    procesar_mensaje_get_producto_by_id,
+)
+from services.product_messages.crear_productos_services import (
+    procesar_mensaje_crear_producto,
+)
+from services.product_messages.editar_productos_service import (
+    procesar_mensaje_editar_producto,
+)
+from services.product_messages.eliminar_productos_service import (
+    procesar_mensaje_eliminar_producto,
+)
 
 
 def procesar_mensaje(ch, method, props, body):
@@ -12,7 +22,7 @@ def procesar_mensaje(ch, method, props, body):
     """
     try:
         mensaje = json.loads(body)
-        print(f"📨 Procesando mensaje: {mensaje}")
+        print("📨 Procesando mensaje: ")
 
         # Obtener información de respuesta
         reply_to = props.reply_to
@@ -35,138 +45,32 @@ def procesar_mensaje(ch, method, props, body):
             limit = mensaje.get("limit", 100)
             activo = mensaje.get("activo", None)
 
-            productos = get_all_productos(db, skip=skip, limit=limit, activo=activo)
-
-            # Convertir a diccionarios
-            resultado = []
-            for p in productos:
-                resultado.append(
-                    {
-                        "id": str(p.id),
-                        "nombre": p.nombre,
-                        "precio": p.precio,
-                        "stock": p.stock,
-                        "activo": p.activo,
-                    }
-                )
-
-            total_registros = db.query(ProductoModel).count()
-
-            response = {
-                "status": "success",
-                "data": resultado,
-                "pagination": {
-                    "page": (skip // limit) + 1,  # Página actual
-                    "per_page": limit,  # Registros por página
-                    "total": total_registros,  # Total de registros
-                    "pages": (total_registros + limit - 1) // limit,  # Total de páginas
-                },
-            }
-
-            print(f"✅ {len(resultado)} productos encontrados")
+            response = procesar_mensaje_listar_productos(db, skip, limit, activo)
 
         elif mensaje.get("action") == "get_by_id":
-            print(f"🔍 Buscando producto ID: {mensaje.get('id')}")
-            producto = (
-                db.query(ProductoModel)
-                .filter(ProductoModel.id == mensaje.get("id"))
-                .first()
-            )
+            id = mensaje.get("id")
+            print(f"🔍 Buscando producto ID: {id}")
 
-            if producto:
-                response = {
-                    "status": "success",
-                    "data": {
-                        "id": str(producto.id),
-                        "nombre": producto.nombre,
-                        "precio": producto.precio,
-                        "stock": producto.stock,
-                        "activo": producto.activo,
-                    },
-                }
-            else:
-                response = {"status": "error", "message": "Producto no encontrado"}
+            response = procesar_mensaje_get_producto_by_id(db, id)
 
         elif mensaje.get("action") == "create":
             print("🔍 Creando producto...")
             datos = mensaje.get("data", {})
 
-            nuevo_producto = ProductoModel(
-                nombre=datos.get("nombre"),
-                precio=datos.get("precio"),
-                stock=datos.get("stock", 0),
-                activo=datos.get("activo", True),
-            )
-
-            db.add(nuevo_producto)
-            db.commit()
-            db.refresh(nuevo_producto)
-
-            response = {
-                "status": "success",
-                "message": "Producto creado correctamente",
-                "data": {
-                    "id": str(nuevo_producto.id),
-                    "nombre": nuevo_producto.nombre,
-                    "precio": nuevo_producto.precio,
-                    "stock": nuevo_producto.stock,
-                    "activo": nuevo_producto.activo,
-                },
-            }
+            response = procesar_mensaje_crear_producto(db, datos)
 
         elif mensaje.get("action") == "update":
-            print(f"🔍 Actualizando producto ID: {mensaje.get('id')}")
-            producto = (
-                db.query(ProductoModel)
-                .filter(ProductoModel.id == mensaje.get("id"))
-                .first()
-            )
+            id = mensaje.get("id")
+            print(f"🔍 Actualizando producto ID: {id}")
 
-            if producto:
-                datos = mensaje.get("data", {})
-                if "nombre" in datos:
-                    producto.nombre = datos["nombre"]
-                if "precio" in datos:
-                    producto.precio = datos["precio"]
-                if "stock" in datos:
-                    producto.stock = datos["stock"]
-                if "activo" in datos:
-                    producto.activo = datos["activo"]
-
-                db.commit()
-                db.refresh(producto)
-
-                response = {
-                    "status": "success",
-                    "message": "Producto actualizado correctamente",
-                    "data": {
-                        "id": str(producto.id),
-                        "nombre": producto.nombre,
-                        "precio": producto.precio,
-                        "stock": producto.stock,
-                        "activo": producto.activo,
-                    },
-                }
-            else:
-                response = {"status": "error", "message": "Producto no encontrado"}
+            datos = mensaje.get("data", {})
+            response = procesar_mensaje_editar_producto(db, id, datos)
 
         elif mensaje.get("action") == "delete":
-            print(f"🔍 Eliminando producto ID: {mensaje.get('id')}")
-            producto = (
-                db.query(ProductoModel)
-                .filter(ProductoModel.id == mensaje.get("id"))
-                .first()
-            )
+            id = mensaje.get("id")
+            print(f"🔍 Eliminando producto ID: {id}")
 
-            if producto:
-                db.delete(producto)
-                db.commit()
-                response = {
-                    "status": "success",
-                    "message": "Producto eliminado correctamente",
-                }
-            else:
-                response = {"status": "error", "message": "Producto no encontrado"}
+            response = procesar_mensaje_eliminar_producto(db, id)
 
         else:
             response = {
@@ -187,7 +91,7 @@ def procesar_mensaje(ch, method, props, body):
             ),
         )
 
-        print(f"✅ Respuesta enviada a {reply_to}")
+        print("✅ Respuesta enviada")
         ch.basic_ack(delivery_tag=method.delivery_tag)
 
     except Exception as e:

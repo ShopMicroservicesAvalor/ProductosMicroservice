@@ -2,6 +2,8 @@ from fastapi import FastAPI
 import threading
 import time
 from services.consumer_services import consumir_mensajes
+from contextlib import asynccontextmanager
+
 
 app = FastAPI(title="Productos Microservice", version="1.0.0")
 
@@ -20,15 +22,23 @@ def iniciar_consumidor():
         traceback.print_exc()
 
 
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- STARTUP ---
     print("⚡ STARTUP: Iniciando consumidor...")
-    # Iniciar consumidor en un hilo separado
     consumidor_thread = threading.Thread(
         target=iniciar_consumidor, name="RabbitMQ-Consumer", daemon=True
     )
     consumidor_thread.start()
     print(f"🧵 Hilo del consumidor iniciado: {consumidor_thread.name}")
+
+    yield  # La app corre aquí
+
+    # --- SHUTDOWN (opcional) ---
+    print("🛑 SHUTDOWN: Cerrando consumidor...")
+
+
+app = FastAPI(title="Productos Microservice", version="1.0.0", lifespan=lifespan)
 
 
 @app.get("/health")

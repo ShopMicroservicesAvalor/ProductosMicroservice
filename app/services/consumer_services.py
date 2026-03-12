@@ -3,6 +3,11 @@ from .mensajes_service import procesar_mensaje
 import time
 from dependencies import get_rabbitmq_config
 
+# Al inicio de consumer_services.py
+import logging
+
+logging.getLogger("pika").setLevel(logging.WARNING)
+
 
 def consumir_mensajes():
     """
