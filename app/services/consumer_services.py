@@ -1,7 +1,7 @@
 import pika
 from .mensajes_service import procesar_mensaje
 import time
-from dependencies import get_rabbitmq_config
+from dependencies import set_rabbitmq_config
 
 # Al inicio de consumer_services.py
 import logging
@@ -15,20 +15,8 @@ def consumir_mensajes():
     """
     while True:
         try:
-            config = get_rabbitmq_config()
-            print(f"🔧 Conectando a RabbitMQ en {config['host']}:{config['port']}")
-
-            connection = pika.BlockingConnection(
-                pika.ConnectionParameters(
-                    host=config["host"],
-                    port=config["port"],
-                    credentials=pika.PlainCredentials(
-                        config["user"], config["password"]
-                    ),
-                    heartbeat=600,
-                    blocked_connection_timeout=300,
-                )
-            )
+            print("🔧 Conectando a RabbitMQ...")
+            connection = set_rabbitmq_config()
             channel = connection.channel()
 
             # Declarar cola

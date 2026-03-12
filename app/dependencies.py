@@ -1,5 +1,6 @@
 from db.database import SessionLocal, SessionLocal_sync
 from core.config import settings
+import pika
 
 
 def get_db():
@@ -27,3 +28,20 @@ def get_rabbitmq_config():
         "user": settings.rabbitmq_user,
         "password": settings.rabbitmq_pass,
     }
+
+
+def set_rabbitmq_config():
+
+    config = get_rabbitmq_config()
+    host, port, user, password = config.values()
+
+    connection = pika.BlockingConnection(
+        pika.ConnectionParameters(
+            host=host,
+            port=port,
+            credentials=pika.PlainCredentials(user, password),
+            heartbeat=600,
+            blocked_connection_timeout=300,
+        )
+    )
+    return connection
